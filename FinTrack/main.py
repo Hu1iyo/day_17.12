@@ -1,27 +1,63 @@
 from storage import MemoryStorage
-# TODO: Импортировать функции из modules.validator, modules.analytics, modules.exporter
+from modules.validator import validate_transaction
+from modules.analytics import calculate_totals, expenses_by_category
+from modules.exporter import export_to_json, export_to_csv
+
 def run():
     db = MemoryStorage()
     while True:
-        print("=== FinTrack ===")
+        print("\n=== FinTrack ===")
         print("1. Добавить операцию | 2. Список | 3. Аналитика | 4. Экспорт | 0. Выход")
         cmd = input("Выбор: ").strip()
+        
         if cmd == "1":
             title = input("Название: ")
-            amount = float(input("Сумма: "))
+            try:
+                amount = float(input("Сумма: "))
+            except ValueError:
+                print("Ошибка: сумма должна быть числом.")
+                continue
             category = input("Категория: ")
-            tx_type = input("Тип (income/expense): ")
-            # TODO: Вызвать валидацию перед сохранением
-            db.add(title, amount, category, tx_type)
+            tx_type = input("Тип (income/expense): ").strip().lower()
+            
+            is_valid, msg = validate_transaction(title, amount, category, tx_type)
+            if not is_valid:
+                print(msg)
+                continue
+                
+            db.add(title.strip(), amount, category.strip(), tx_type)
             print("Сохранено.")
+            
         elif cmd == "2":
-            for t in db.get_all():
-                print(f"[{t.id}] {t.tx_type.upper()}: {t.title} — {t.amount:.2f} ({t.category})")
+            items = db.get_all()
+            if not items:
+                print("Список пуст.")
+            for t in items:
+                print(f"[{t.id}] {t.tx_type.upper()}: {t.title} - {t.amount:.2f} ({t.category})")
+                
         elif cmd == "3":
-            pass # TODO: Вызвать модуль analytics
+            items = db.get_all()
+            totals = calculate_totals(items)
+            by_cat = expenses_by_category(items)
+            print(f"Доход: {totals['income']:.2f} | Расход: {totals['expense']:.2f} | Баланс: {totals['balance']:.2f}")
+            print("Расходы по категориям:")
+            for cat, total in by_cat.items():
+                print(f"  - {cat}: {total:.2f}")
+                
         elif cmd == "4":
-            pass # TODO: Вызвать модуль exporter
+            fmt = input("Формат (csv/json): ").strip().lower()
+            items = db.get_all()
+            if fmt == "json":
+                export_to_json(items, "report.json")
+                print("Экспортировано в report.json")
+            elif fmt == "csv":
+                export_to_csv(items, "report.csv")
+                print("Экспортировано в report.csv")
+            else:
+                print("Неверный формат.")
+                
         elif cmd == "0":
             break
+
 if __name__ == "__main__":
     run()
